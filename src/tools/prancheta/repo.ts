@@ -106,3 +106,5 @@ export function createSupabasePranchetaRepo(userId: string): PranchetaRepo {
     },
   };
 }
+
+export { createSociPranchetaRepo, type SociPranchetaRepo, type SociRepoOptions } from "./sociRepo";

@@ -8,7 +8,7 @@ import { createEmptyDocument } from "./editor/model/defaults";
 import { createSampleDocument } from "./editor/model/sample";
 import type { DocumentData } from "./editor/model/types";
 import { store } from "./editor/store/store";
-import { createSupabasePranchetaRepo, type PranchetaFile, type PranchetaFileInfo, type PranchetaRepo } from "./repo";
+import { createSupabasePranchetaRepo, createSociPranchetaRepo, type PranchetaFile, type PranchetaFileInfo, type PranchetaRepo } from "./repo";
 import { PranchetaSession } from "./session";
 import "./editor/styles/tokens.css";
 import "./editor/styles/app.css";
@@ -24,14 +24,27 @@ function fileUrl(id: string | null) {
   history.replaceState(null, "", url);
 }
 
-/** Same complete Prancheta editor, with a private multi-file library backed by the LAB database. */
-export function PranchetaApp({ repo }: { repo?: PranchetaRepo }) {
+/** Same complete Prancheta editor, with a private multi-file library backed by the LAB database or soci subaccounts. */
+export function PranchetaApp({ repo, workspace }: { repo?: PranchetaRepo; workspace?: string }) {
   const user = useToolUser();
-  const ownRepo = useMemo(() => createSupabasePranchetaRepo(user.id), [user.id]);
-  return <Workspace key={user.id} repo={repo ?? ownRepo} />;
+  const targetWorkspace = useMemo(() => {
+    if (workspace) return workspace;
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search).get("workspace");
+      if (p) return p;
+    }
+    return null;
+  }, [workspace]);
+
+  const defaultRepo = useMemo(() => {
+    if (targetWorkspace) return createSociPranchetaRepo({ workspace: targetWorkspace });
+    return createSupabasePranchetaRepo(user.id);
+  }, [user.id, targetWorkspace]);
+
+  return <Workspace key={targetWorkspace ? `soci-${targetWorkspace}` : user.id} repo={repo ?? defaultRepo} workspaceName={targetWorkspace} />;
 }
 
-function Workspace({ repo }: { repo: PranchetaRepo }) {
+function Workspace({ repo, workspaceName }: { repo: PranchetaRepo; workspaceName?: string | null }) {
   const user = useToolUser();
   const theme = useTheme();
   const toast = useToast();
@@ -251,8 +264,12 @@ function Workspace({ repo }: { repo: PranchetaRepo }) {
         </div>
       </> : <main className="pr-library">
         <header className="pr-library__header">
-          <div className="pr-brand"><Isotype size={32} decorative /><span>PRANCHETA <small>UM CARA CARAMELO · LAB</small></span><span className="pr-badge-beta">Beta</span></div>
-          <span className="pr-owner">Arquivos de {user.name}</span>
+          <div className="pr-brand">
+            <Isotype size={32} decorative />
+            <span>PRANCHETA <small>{workspaceName ? "SOCI · SUBCONTA" : "UM CARA CARAMELO · LAB"}</small></span>
+            {workspaceName ? <span className="pr-badge-beta" style={{ background: "#FF00BB", color: "#FFFFFF" }}>{workspaceName}</span> : <span className="pr-badge-beta">Beta</span>}
+          </div>
+          <span className="pr-owner">{workspaceName ? `Subconta: ${workspaceName}` : `Arquivos de ${user.name}`}</span>
         </header>
         <section className="pr-intro"><span className="tk-eyebrow">SEU ESPAÇO DE DESIGN</span><h1>Uma ideia merece<br />espaço para crescer.</h1><p>Desenhe, organize camadas e crie componentes. Cada arquivo fica salvo na sua conta.</p></section>
         <div className="pr-library__toolbar">
